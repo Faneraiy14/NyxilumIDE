@@ -5,6 +5,8 @@
 A programming environment for [NyxilumLang](https://github.com/Faneraiy14/NyxilumLang), written
 **in NyxilumLang itself**. For anyone starting to program, and for those who already can.
 
+Part of [Nyxilum](https://github.com/Faneraiy14/portfolio/blob/main/NYXILUM.md), my personal software brand.
+
 - **Blocks** - like Scratch: a hero on the stage, drawing, lists, your own blocks; code ↔ blocks.
 - **Code** - like VS Code: any folder (Ctrl+O), completion, F12/F2, replace, code folding, split editor, minimap, breadcrumbs, a function list (Ctrl+Shift+O), debugger, a stage for games.
 - **Learning** - lessons with auto-checks and "Show me", examples, error hints in plain language.
