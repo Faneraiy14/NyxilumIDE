@@ -1774,6 +1774,9 @@ var LEVELS = [["beginner", "Новачок", "Ніколи не програму
               ["advanced", "Просунутий", "Пишу програми; блоки й уроки не потрібні"]]
 
 // Вибір рівня (перший запуск або в Налаштуваннях): виставляє налаштування.
+// Файл з команди (nx ide гра.nx): на першому запуску лишається відкритим він, а не урок 1.
+var OPEN_FILE = ""
+
 func applyLevel(level, firstRun) {
     // рівень міняє лише те, що від нього залежить (решта налаштувань - як були)
     var d = defaultSettings(level)
@@ -1785,7 +1788,7 @@ func applyLevel(level, firstRun) {
     app.askLevel = false
     saveSettings()
     if (!firstRun) { return }
-    if (level == "beginner") {
+    if (level == "beginner" && OPEN_FILE == "") {
         // новачкові - одразу: екскурсія, потім урок 1
         app.mode = "blocks"
         openLesson(0)
@@ -2426,6 +2429,13 @@ func startEntry(mode, dir, text, target) {
     refreshFiles()
 }
 
+// З чого починається новий файл.
+func starterText(path) {
+    if (fileKind(path) == "blocks") { return starterBlocksJson() }
+    if (fileKind(path) == "code") { return "func main() {\n    print(\"Привіт!\")\n}\n" }
+    return ""
+}
+
 func commitEntry() {
     var e = app.entry
     app.entry = null
@@ -2469,10 +2479,7 @@ func commitEntry() {
     if (fileExists(fp) || dirExists(fp)) {
         setStatus("«" + name + "» вже є - відкрито його")
     } else {
-        var content = ""
-        if (fileKind(fp) == "blocks") { content = starterBlocksJson() }
-        if (fileKind(fp) == "code") { content = "func main() {\n    print(\"Привіт!\")\n}\n" }
-        try { writeFile(fp, content) } catch (err) {
+        try { writeFile(fp, starterText(fp)) } catch (err) {
             setStatus("Не вдалося створити файл: " + toString(err))
             return
         }
@@ -5565,7 +5572,8 @@ func openArg(arg) {
         dir = replace(joinPath(replace(osCwd(), "\\", "/"), dir), "/./", "/")
         if (endsWith(dir, "/.")) { dir = substring(dir, 0, len(dir) - 2) }
     }
-    if (dirExists(dir) || !fileExists(dir)) { return [dir, ""] }
+    // програма, якої ще нема (nx ide нова.nx), - теж файл: її буде створено
+    if (dirExists(dir) || (!fileExists(dir) && fileKind(dir) == "text")) { return [dir, ""] }
     var i = len(dir) - 1
     while (i > 0 && dir[i] != "/") { i = i - 1 }
     if (i == 0) { return ["/", dir] }
@@ -5583,9 +5591,16 @@ func main() {
             exit(1)
         }
     }
+    OPEN_FILE = what[1]
+    if (OPEN_FILE != "" && !fileExists(OPEN_FILE)) {
+        try { writeFile(OPEN_FILE, starterText(OPEN_FILE)) } catch (e2) {
+            print("Nx IDE: не вдалося створити файл «" + OPEN_FILE + "»: " + toString(e2))
+            exit(1)
+        }
+    }
     ideInit(dir)
-    if (what[1] != "") {
-        openPath(what[1])
+    if (OPEN_FILE != "") {
+        openPath(OPEN_FILE)
         draw()
     }
     var running = true

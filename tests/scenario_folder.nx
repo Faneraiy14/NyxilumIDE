@@ -114,6 +114,7 @@ func main() {
     check(openArg(a)[0] == a && openArg(a)[1] == "", "nx ide тека")
     check(openArg(a + "/гра.nx")[0] == a && openArg(a + "/гра.nx")[1] == a + "/гра.nx", "nx ide файл - його тека і сам файл")
     check(openArg(base + "/нова")[0] == base + "/нова" && openArg(base + "/нова")[1] == "", "nx ide нова тека")
+    check(openArg(base + "/нова.nx")[0] == base && openArg(base + "/нова.nx")[1] == base + "/нова.nx", "nx ide нова.nx - файл, а не тека")
     check(openArg("")[0] == "" && endsWith(openArg("tests/helpers.nx")[1], "/tests/helpers.nx"), "без аргументу - минула тека; відносний файл")
     // недавня - з палітри команд
     doAction("folder:" + a)
