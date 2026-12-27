@@ -69,6 +69,15 @@ func main() {
     check(vtKey(v5, keyEv("Left", true, false, false)) == E + "[1;5D", "Ctrl+←")
     check(vtKey(v5, keyEv("Delete", false, false, false)) == E + "[3~", "Delete")
     check(vtKey(v5, keyEv("b", false, false, true)) == E + "b", "Alt+b")
+    // Windows: запрошувач cmd.exe - у заголовку; поки працює команда, cmd дописує до нього " - команда"
+    var esc = fromCharCode(27)
+    var bel = fromCharCode(7)
+    var w = newVt(40, 5)
+    vtFeed(w, esc + "]0;nx-ready;C:\\Мої - ігри|10:31:05,12" + bel)
+    check(len(w.events) == 1 && w.events[0][0] == "prompt" && w.events[0][2] == "C:\\Мої - ігри", "cmd: запрошувач - тека з заголовка")
+    w.events = []
+    vtFeed(w, esc + "]0;nx-ready;C:\\Мої - ігри|10:31:05,12 - nx гра.nx" + bel)
+    check(len(w.events) == 0, "cmd: команда працює - це не запрошувач")
     print("VT: УСЕ ГАРАЗД")
 }
 

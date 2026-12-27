@@ -777,11 +777,18 @@ func _vtOsc(v) {
     }
     if (num == "0" || num == "2") {
         v.title = data
-        // Windows (cmd.exe): позначка в PROMPT ставить заголовок "nx-ready;<тека>"
+        // Windows (cmd.exe): позначка в PROMPT ставить заголовок "nx-ready;<тека>|<час>". Поки працює команда,
+        // cmd дописує до нього " - команда": це не запрошувач
         if (startsWith(data, "nx-ready")) {
             var d = ""
             if (len(data) > 9) { d = substring(data, 9, len(data) - 9) }
-            append(v.events, ["prompt", null, d])
+            var bar = indexOf(d, "|")
+            var busy = false
+            if (bar >= 0) {
+                busy = contains(substring(d, bar, len(d) - bar), " - ")
+                d = substring(d, 0, bar)
+            }
+            if (!busy) { append(v.events, ["prompt", null, d]) }
         }
     } else if (num == "7") {
         // file://хост/шлях - поточна тека шелу

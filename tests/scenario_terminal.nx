@@ -1,7 +1,8 @@
 // Термінал у нижній панелі - справжній шел у псевдотерміналі: команди,
 // cd (тека з позначки шелу), nx, введення в запущену програму, код
 // виходу, Ctrl+C, історія ↑ самого bash, кольори, повноекранна програма,
-// файл, змінений з терміналу, перечитується в редакторі.
+// файл, змінений з терміналу, перечитується в редакторі. На Windows шел - cmd.exe:
+// коду виходу, read і printf у нього нема - ці перевірки лише для bash.
 // NYX_IDE_CONFIG=<файл> NX_HEADLESS=1 nx tests/scenario_terminal.nx <тека> <тека-для-png>
 import "helpers.nx"
 import "../src/ide.nx" { ideInit, ideStep, ideShutdown, app, doAction, draw, openPath, currentEditor, termText, vtLineCount, vtLine, vtRowText }
@@ -15,6 +16,13 @@ func waitText(s, ms) {
     return contains(screen(), s)
 }
 
+// Чекати, поки екран не закінчиться на s: той самий текст вище (попередня команда) не рахується.
+func waitEnd(s, ms) {
+    var t0 = timeMs()
+    while (timeMs() - t0 < ms && !endsWith(trim(screen()), s)) { ideStep(20) }
+    return endsWith(trim(screen()), s)
+}
+
 // Набрати команду, Enter і чекати, поки вона завершиться.
 func run(cmd, ms) {
     typeText(cmd)
@@ -26,6 +34,17 @@ func run(cmd, ms) {
 }
 
 func main() {
+    try { terminalScenario() } catch (e) {
+        if (app != null && app.term != null) {
+            print("--- екран терміналу (running " + toString(app.term.running) + ", cwd " + toString(app.term.cwd) + ")")
+            print(trim(screen()))
+        }
+        throw e
+    }
+}
+
+func terminalScenario() {
+    var win = contains(toLower(osPlatform()), "windows")
     var dir = scriptArgs()[0]
     outDir = scriptArgs()[1]
     presetConfig("advanced", false, false, false)
@@ -44,6 +63,7 @@ func main() {
 
     run("echo привіт з терміналу", 5000)
     check(contains(screen(), "привіт з терміналу"), "команда системи працює")
+    check(!app.term.running, "команда завершилась - термінал вільний")
     run("cd ігри", 3000)
     check(endsWith(app.term.cwd, "/ігри"), "cd змінює теку (позначка OSC 7)")
     run("nx рахунок.nx", 15000)
@@ -55,16 +75,52 @@ func main() {
     check(app.term.running, "програма працює - термінал зайнятий")
     t0 = timeMs()
     while (timeMs() - t0 < 2000) { ideStep(20) }
+    check(app.term.running && endsWith(app.term.cwd, "/ігри"), "програма чекає вводу - термінал і далі зайнятий")
     typeText("Сева")
     key("Enter", false, false)
     check(waitText("Привіт, Сева", 15000), "введення йде запущеній програмі")
     t0 = timeMs()
     while (timeMs() - t0 < 3000 && app.term.running) { ideStep(20) }
     check(!app.term.running, "програма завершилась - термінал вільний")
-    run("ls нема-такого-файла", 5000)
-    check(app.term.lastCode != null && app.term.lastCode != 0, "помилка команди - код виходу")
+    if (!win) {
+        run("ls нема-такого-файла", 5000)
+        check(app.term.lastCode != null && app.term.lastCode != 0, "помилка команди - код виходу")
+    }
     run("cd ..", 3000)
     check(app.term.cwd == dir, "cd .. повертає назад")
+    if (!win) { bashOnly() }
+    // файл змінили з терміналу - редактор перечитує (cmd пише у файл не UTF-8 - на Windows латинкою)
+    openPath(dir + "/нотатка.txt")
+    app.focus = "terminal"
+    var text = "новий текст"
+    if (win) { text = "new" }
+    run("echo " + text + ">нотатка.txt", 3000)
+    ideStep(30)
+    check(currentEditor().lines[0] == text, "файл, змінений з терміналу, перечитано")
+    key("Escape", false, false)
+    step()
+    check(app.focus == "editor", "Escape біля запрошувача - назад у редактор")
+    draw()
+    shot("t01_terminal")
+    // термінал закрили (exit) - Enter відкриває новий
+    app.focus = "terminal"
+    typeText("exit")
+    key("Enter", false, false)
+    t0 = timeMs()
+    while (timeMs() - t0 < 3000 && app.term.pty != null) { ideStep(20) }
+    check(app.term.pty == null && contains(screen(), "термінал закрито"), "exit закриває шел")
+    key("Enter", false, false)
+    t0 = timeMs()
+    ideStep(20)     // Enter обробляється тут; до того ready - ще від старого шелу
+    while (timeMs() - t0 < 5000 && !app.term.ready) { ideStep(20) }
+    run("echo знову", 3000)
+    check(contains(screen(), "знову"), "Enter - новий термінал")
+    ideShutdown()
+    print("ТЕРМІНАЛ: УСЕ ГАРАЗД")
+}
+
+func bashOnly() {
+    var t0 = 0
     // кольори: printf з ESC[31m
     run("printf '\\033[31mЧЕРВОНИЙ\\033[0m\\n'", 3000)
     var v = app.term.vt
@@ -86,10 +142,11 @@ func main() {
     while (timeMs() - t0 < 3000 && app.term.running) { ideStep(20) }
     check(!app.term.running, "Ctrl+C зупинив команду")
     // ↑ - історія самого bash
+    waitEnd("$", 3000)
     key("Up", false, false)
-    check(waitText("$ sleep 30", 3000), "↑ - попередня команда (історія bash)")
+    check(waitEnd("$ sleep 30", 3000), "↑ - попередня команда (історія bash)")
     key("c", true, false)
-    ideStep(100)
+    check(waitEnd("$", 3000), "Ctrl+C - чистий рядок")
     // повноекранна програма: альтернативний екран, Escape - їй, не IDE
     typeText("printf '\\033[?1049hПОВНИЙ ЕКРАН'; read x; printf '\\033[?1049l'")
     key("Enter", false, false)
@@ -102,29 +159,4 @@ func main() {
     t0 = timeMs()
     while (timeMs() - t0 < 3000 && app.term.vt.altOn) { ideStep(20) }
     check(!app.term.vt.altOn && contains(screen(), "Сева"), "вихід - старий екран на місці")
-    // файл змінили з терміналу - редактор перечитує
-    openPath(dir + "/нотатка.txt")
-    app.focus = "terminal"
-    run("echo новий текст > нотатка.txt", 3000)
-    ideStep(30)
-    check(currentEditor().lines[0] == "новий текст", "файл, змінений з терміналу, перечитано")
-    key("Escape", false, false)
-    step()
-    check(app.focus == "editor", "Escape біля запрошувача - назад у редактор")
-    draw()
-    shot("t01_terminal")
-    // термінал закрили (exit) - Enter відкриває новий
-    app.focus = "terminal"
-    typeText("exit")
-    key("Enter", false, false)
-    t0 = timeMs()
-    while (timeMs() - t0 < 3000 && app.term.pty != null) { ideStep(20) }
-    check(app.term.pty == null && contains(screen(), "термінал закрито"), "exit закриває шел")
-    key("Enter", false, false)
-    t0 = timeMs()
-    while (timeMs() - t0 < 5000 && !app.term.ready) { ideStep(20) }
-    run("echo знову", 3000)
-    check(contains(screen(), "знову"), "Enter - новий термінал")
-    ideShutdown()
-    print("ТЕРМІНАЛ: УСЕ ГАРАЗД")
 }

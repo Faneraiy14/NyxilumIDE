@@ -5,7 +5,8 @@
 #   NX=/шлях/до/Nx bash tests/run_all.sh
 cd "$(dirname "$0")/.."
 NX="${NX:-nx}"
-TMP="$(mktemp -d)"
+TMP="$(cd "$(mktemp -d)" && pwd -P)"     # macOS: /var - посилання на /private/var, а git і bash дають справжній шлях
+if command -v cygpath >/dev/null 2>&1; then TMP="$(cygpath -ml "$TMP")"; fi     # Windows: C:/Users/повна-назва, а не RUNNER~1
 trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/shots"
 fail=0
@@ -18,7 +19,7 @@ run() {
     if echo "$out" | grep -qE 'ПРОЙДЕНО|ГАРАЗД'; then
         echo "✅ $name ($ok перевірок)"
     else
-        echo "❌ $name"; echo "$out" | tail -8; fail=1
+        echo "❌ $name"; echo "$out" | tail -25; fail=1
     fi
 }
 run scenario_code.nx "$TMP/p1" "$TMP/shots"
@@ -32,6 +33,7 @@ run scenario_crash.nx "$TMP/p5" "$TMP/shots"
 run test_explain.nx
 run test_editor_hl.nx
 run test_editor_ops.nx
+[ -d examples/.gen ] || "$NX" tools/make_examples.nx > /dev/null
 run test_code_to_blocks.nx
 run test_vt.nx
 run scenario_terminal.nx "$TMP/p8" "$TMP/shots"

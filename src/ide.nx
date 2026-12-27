@@ -456,7 +456,7 @@ func runWith(debugMode) {
         var genPath = joinPath(genDir, blocksTitle(ws) + ".nx")
         writeFile(genPath, g[0])
         conRun(app.con, genPath, app.dir, debugMode, [], stageDir())
-        app.focus = "console"
+        _showConsole(debugMode)
         return
     }
     var ed = currentEditor()
@@ -465,7 +465,15 @@ func runWith(debugMode) {
     var breaks = []
     if (debugMode != "") { breaks = edBreakLines(ed) }
     conRun(app.con, ed.path, app.dir, debugMode, breaks, stageDir())
+    _showConsole(debugMode)
+}
+
+// Вивід і питання програми - у «Консолі»: якщо панель сховано чи відкрита інша вкладка (термінал після git чи
+// оновлення), здавалось, що «Запустити» нічого не робить. «Змінні» під час покрокового запуску лишаються.
+func _showConsole(debugMode) {
     app.focus = "console"
+    app.panelOpen = true
+    if (debugMode == "" || app.panelTab != "vars") { app.panelTab = "console" }
 }
 
 func stageDir() { return joinPath(joinPath(app.dir, ".nyx"), "сцена") }
@@ -1766,6 +1774,9 @@ var LEVELS = [["beginner", "Новачок", "Ніколи не програму
               ["advanced", "Просунутий", "Пишу програми; блоки й уроки не потрібні"]]
 
 // Вибір рівня (перший запуск або в Налаштуваннях): виставляє налаштування.
+// Файл з команди (nx ide гра.nx): на першому запуску лишається відкритим він, а не урок 1.
+var OPEN_FILE = ""
+
 func applyLevel(level, firstRun) {
     // рівень міняє лише те, що від нього залежить (решта налаштувань - як були)
     var d = defaultSettings(level)
@@ -1777,7 +1788,7 @@ func applyLevel(level, firstRun) {
     app.askLevel = false
     saveSettings()
     if (!firstRun) { return }
-    if (level == "beginner") {
+    if (level == "beginner" && OPEN_FILE == "") {
         // новачкові - одразу: екскурсія, потім урок 1
         app.mode = "blocks"
         openLesson(0)
@@ -2418,6 +2429,13 @@ func startEntry(mode, dir, text, target) {
     refreshFiles()
 }
 
+// З чого починається новий файл.
+func starterText(path) {
+    if (fileKind(path) == "blocks") { return starterBlocksJson() }
+    if (fileKind(path) == "code") { return "func main() {\n    print(\"Привіт!\")\n}\n" }
+    return ""
+}
+
 func commitEntry() {
     var e = app.entry
     app.entry = null
@@ -2446,7 +2464,10 @@ func commitEntry() {
             setStatus("«" + name + "» вже є")
             return
         }
-        makeDir(dp)
+        try { makeDir(dp) } catch (err) {
+            setStatus("Не вдалося створити теку: " + toString(err))
+            return
+        }
         mapSet(app.expanded, dp, true)
         app.exSel = dp
         refreshFiles()
@@ -2458,10 +2479,10 @@ func commitEntry() {
     if (fileExists(fp) || dirExists(fp)) {
         setStatus("«" + name + "» вже є - відкрито його")
     } else {
-        var content = ""
-        if (fileKind(fp) == "blocks") { content = starterBlocksJson() }
-        if (fileKind(fp) == "code") { content = "func main() {\n    print(\"Привіт!\")\n}\n" }
-        writeFile(fp, content)
+        try { writeFile(fp, starterText(fp)) } catch (err) {
+            setStatus("Не вдалося створити файл: " + toString(err))
+            return
+        }
     }
     refreshFiles()
     app.exSel = fp
@@ -3052,13 +3073,16 @@ func crumbsSymbol(ed) {
 
 func drawCrumbs(ed, x, y, w) {
     surfaceRect(S, x, y, w, CRUMBS_H, C_BG)
-    var parts = split(_rel(app.current), "/")
+    // файл не з цієї теки - шлях повний: "/a/b" -> "", "a", "b"; "C:/a" -> "C:", "a"
+    var rel = _rel(app.current)
+    var parts = split(rel, "/")
     var cx = x + 14
     var path = app.dir
+    if (rel == app.current) { path = "" }
     var i = 0
     while (i < len(parts)) {
         var last = i == len(parts) - 1
-        path = path + "/" + parts[i]
+        if (i == 0 && path == "") { path = parts[0] } else { path = path + "/" + parts[i] }
         var nm = parts[i]
         var col = C_DIM
         if (last) {
@@ -3102,6 +3126,10 @@ func drawCrumbs(ed, x, y, w) {
 
 // Клік по теці / файлу в крихтах: показати в Провіднику.
 func revealInExplorer(path) {
+    if (!startsWith(path, app.dir + "/")) {
+        setStatus("Цей файл - не з відкритої теки: " + path)
+        return
+    }
     app.side = "files"
     var d = path
     while (len(d) > len(app.dir)) {
@@ -4622,7 +4650,11 @@ func startDemo(steps, panToProgram) {
     // програма уроку - біля лівого верхнього кута робочої області, щоб усе
     // потрібне для показу було видно
     var ws = currentBlocks()
-    if (panToProgram && ws != null) {
+    if (panToProgram && ws == null) {
+        setStatus("Показ - на програмі з блоків: спершу відкрий або створи її")
+        return
+    }
+    if (panToProgram) {
         for s in ws.stacks {
             if (s.spec == "start") {
                 ws.panX = 30 - s.x
@@ -4693,6 +4725,8 @@ func _slotCenter(b, idx) {
 func _demoPlan(step) {
     var ws = currentBlocks()
     var q = []
+    // програму закрили чи стерли потрібний блок - крок пропускається
+    if (ws == null) { return q }
     var kind = step[0]
     if (kind == "cat") {
         var ci = indexOf(CATEGORIES, step[1])
@@ -4705,9 +4739,11 @@ func _demoPlan(step) {
         var anchor = null
         if (step[2] == "end") {
             var last = _demoChainEnd(ws)
+            if (last == null) { return q }
             anchor = [last.sx, last.sy + last.h]
         } else {
             var c = _demoLastC(ws)
+            if (c == null) { return q }
             anchor = [c.sx + ARM_W, c.sy + c.hh]
         }
         if (src == null || anchor == null) { return q }
@@ -5424,6 +5460,8 @@ func ideStep(wait) {
     if (tw >= 0 && (wait < 0 || wait > tw)) { wait = tw }
     if (app.con.running && app.stageOpen && (wait < 0 || wait > 16)) { wait = 16 }
     if (app.demo != null && (wait < 0 || wait > 16)) { wait = 16 }
+    // перевірка оновлень у фоні: сама подією не стане, а без руху миші відповідь не показалась би
+    if (app.updJob != null && (wait < 0 || wait > 100)) { wait = 100 }
     // анімація (наведення, конфеті...) - наступний кадр через ~16 мс
     if (uiAnimating && (wait < 0 || wait > 16)) { wait = 16 }
     var e = surfaceNextEvent(S, wait)
@@ -5524,17 +5562,47 @@ func ideShutdown() {
     termClose(app.term)
 }
 
-func main() {
-    var args = scriptArgs()
-    // без теки - та, з якою працювали минулого разу
-    var dir = ""
-    if (len(args) > 0) { dir = args[0] }
-    // відносна тека (nx-ide . у терміналі) - від поточної
-    if (dir != "" && !startsWith(dir, "/") && !(len(dir) > 1 && dir[1] == ":")) {
+// Що відкрити за аргументом команди (nx ide ігри, nx ide . , nx ide гра.nx): [тека, файл або ""]; "" - минула тека.
+func openArg(arg) {
+    var dir = arg
+    if (dir == "") { return ["", ""] }
+    if (termIsWindows()) { dir = replace(dir, "\\", "/") }
+    // відносна - від поточної
+    if (!startsWith(dir, "/") && !(len(dir) > 1 && dir[1] == ":")) {
         dir = replace(joinPath(replace(osCwd(), "\\", "/"), dir), "/./", "/")
         if (endsWith(dir, "/.")) { dir = substring(dir, 0, len(dir) - 2) }
     }
+    // програма, якої ще нема (nx ide нова.nx), - теж файл: її буде створено
+    if (dirExists(dir) || (!fileExists(dir) && fileKind(dir) == "text")) { return [dir, ""] }
+    var i = len(dir) - 1
+    while (i > 0 && dir[i] != "/") { i = i - 1 }
+    if (i == 0) { return ["/", dir] }
+    return [substring(dir, 0, i), dir]
+}
+
+func main() {
+    var args = scriptArgs()
+    var what = ["", ""]
+    if (len(args) > 0) { what = openArg(args[0]) }
+    var dir = what[0]
+    if (dir != "" && !dirExists(dir)) {
+        try { makeDir(dir) } catch (e) {
+            print("Nx IDE: не вдалося створити теку «" + dir + "»: " + toString(e))
+            exit(1)
+        }
+    }
+    OPEN_FILE = what[1]
+    if (OPEN_FILE != "" && !fileExists(OPEN_FILE)) {
+        try { writeFile(OPEN_FILE, starterText(OPEN_FILE)) } catch (e2) {
+            print("Nx IDE: не вдалося створити файл «" + OPEN_FILE + "»: " + toString(e2))
+            exit(1)
+        }
+    }
     ideInit(dir)
+    if (OPEN_FILE != "") {
+        openPath(OPEN_FILE)
+        draw()
+    }
     var running = true
     while (running) {
         try {

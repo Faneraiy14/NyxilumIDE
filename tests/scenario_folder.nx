@@ -3,7 +3,7 @@
 // засмічується прикладами, наступний запуск - остання тека.
 // NYX_IDE_CONFIG=<файл> NX_HEADLESS=1 nx tests/scenario_folder.nx <тека> <тека-для-png>
 import "helpers.nx"
-import "../src/ide.nx" { ideInit, ideStep, ideShutdown, app, doAction, draw, openPath, currentEditor, openFolder }
+import "../src/ide.nx" { openArg, ideInit, ideStep, ideShutdown, app, doAction, draw, openPath, currentEditor, openFolder }
 
 func main() {
     var base = scriptArgs()[0]
@@ -110,11 +110,27 @@ func main() {
     key("Escape", false, false)
     step()
     check(app.fpick == null && app.dir == proj, "Escape - нічого не змінилось")
+    // nx ide <аргумент>: тека, файл, неіснуюча тека, відносний шлях
+    check(openArg(a)[0] == a && openArg(a)[1] == "", "nx ide тека")
+    check(openArg(a + "/гра.nx")[0] == a && openArg(a + "/гра.nx")[1] == a + "/гра.nx", "nx ide файл - його тека і сам файл")
+    check(openArg(base + "/нова")[0] == base + "/нова" && openArg(base + "/нова")[1] == "", "nx ide нова тека")
+    check(openArg(base + "/нова.nx")[0] == base && openArg(base + "/нова.nx")[1] == base + "/нова.nx", "nx ide нова.nx - файл, а не тека")
+    check(openArg("")[0] == "" && endsWith(openArg("tests/helpers.nx")[1], "/tests/helpers.nx"), "без аргументу - минула тека; відносний файл")
     // недавня - з палітри команд
     doAction("folder:" + a)
     check(app.dir == a && currentEditor() != null && contains(currentEditor().path, "гра.nx"), "недавня тека - назад, файли на місці")
     openFolder(proj)
     check(app.active == proj + "/index.php", "повернулись - вкладки минулого разу відновлено")
+    // відкрито файл не з цієї теки: крихти - його справжній шлях, а нова тека однаково - у відкритій
+    openPath(a + "/гра.nx")
+    draw()
+    check(uiFind("crumb:" + a) != null && uiFind("crumb:" + proj + "/" + a) == null, "крихти файла з іншої теки - його шлях")
+    app.exSel = ""
+    clickId("crumb:" + a)
+    clickId("ex.newdir")
+    check(app.entry != null && app.entry.dir == proj, "«Нова тека» - у відкритій теці, а не деінде")
+    key("Escape", false, false)
+    openPath(proj + "/index.php")
     ideShutdown()
     // наступний запуск без теки - остання
     ideInit("")
