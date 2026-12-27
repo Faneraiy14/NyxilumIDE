@@ -104,6 +104,7 @@ func terminalScenario() {
     check(app.term.pty == null && contains(screen(), "термінал закрито"), "exit закриває шел")
     key("Enter", false, false)
     t0 = timeMs()
+    ideStep(20)     // Enter обробляється тут; до того ready - ще від старого шелу
     while (timeMs() - t0 < 5000 && !app.term.ready) { ideStep(20) }
     run("echo знову", 3000)
     check(contains(screen(), "знову"), "Enter - новий термінал")
