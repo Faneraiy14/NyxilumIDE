@@ -115,6 +115,16 @@ func main() {
     check(app.dir == a && currentEditor() != null && contains(currentEditor().path, "гра.nx"), "недавня тека - назад, файли на місці")
     openFolder(proj)
     check(app.active == proj + "/index.php", "повернулись - вкладки минулого разу відновлено")
+    // відкрито файл не з цієї теки: крихти - його справжній шлях, а нова тека однаково - у відкритій
+    openPath(a + "/гра.nx")
+    draw()
+    check(uiFind("crumb:" + a) != null && uiFind("crumb:" + proj + "/" + a) == null, "крихти файла з іншої теки - його шлях")
+    app.exSel = ""
+    clickId("crumb:" + a)
+    clickId("ex.newdir")
+    check(app.entry != null && app.entry.dir == proj, "«Нова тека» - у відкритій теці, а не деінде")
+    key("Escape", false, false)
+    openPath(proj + "/index.php")
     ideShutdown()
     // наступний запуск без теки - остання
     ideInit("")

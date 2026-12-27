@@ -201,7 +201,7 @@ func main() {
     writeFile(dir + "/lists.nx", gl[0])
     var rl = procRun(nxPath(), [dir + "/lists.nx"])
     print(rl.stdout + rl.stderr)
-    var outs = split(trim(rl.stdout), "\n")
+    var outs = split(trim(replace(rl.stdout, "\r", "")), "\n")
     check(rl.exitCode == 0 && outs[0] == "2" && outs[1] == "груша", "довжина 2, елемент 2 - груша")
     check(contains(rl.stdout, "є яблуко"), "список містить яблуко")
     check(contains(rl.stdout, "упіймав"), "герой торкається предмета")

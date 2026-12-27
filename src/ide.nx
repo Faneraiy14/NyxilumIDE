@@ -2453,7 +2453,10 @@ func commitEntry() {
             setStatus("«" + name + "» вже є")
             return
         }
-        makeDir(dp)
+        try { makeDir(dp) } catch (err) {
+            setStatus("Не вдалося створити теку: " + toString(err))
+            return
+        }
         mapSet(app.expanded, dp, true)
         app.exSel = dp
         refreshFiles()
@@ -2468,7 +2471,10 @@ func commitEntry() {
         var content = ""
         if (fileKind(fp) == "blocks") { content = starterBlocksJson() }
         if (fileKind(fp) == "code") { content = "func main() {\n    print(\"Привіт!\")\n}\n" }
-        writeFile(fp, content)
+        try { writeFile(fp, content) } catch (err) {
+            setStatus("Не вдалося створити файл: " + toString(err))
+            return
+        }
     }
     refreshFiles()
     app.exSel = fp
@@ -3059,13 +3065,16 @@ func crumbsSymbol(ed) {
 
 func drawCrumbs(ed, x, y, w) {
     surfaceRect(S, x, y, w, CRUMBS_H, C_BG)
-    var parts = split(_rel(app.current), "/")
+    // файл не з цієї теки - шлях повний: "/a/b" -> "", "a", "b"; "C:/a" -> "C:", "a"
+    var rel = _rel(app.current)
+    var parts = split(rel, "/")
     var cx = x + 14
     var path = app.dir
+    if (rel == app.current) { path = "" }
     var i = 0
     while (i < len(parts)) {
         var last = i == len(parts) - 1
-        path = path + "/" + parts[i]
+        if (i == 0 && path == "") { path = parts[0] } else { path = path + "/" + parts[i] }
         var nm = parts[i]
         var col = C_DIM
         if (last) {
@@ -3109,6 +3118,10 @@ func drawCrumbs(ed, x, y, w) {
 
 // Клік по теці / файлу в крихтах: показати в Провіднику.
 func revealInExplorer(path) {
+    if (!startsWith(path, app.dir + "/")) {
+        setStatus("Цей файл - не з відкритої теки: " + path)
+        return
+    }
     app.side = "files"
     var d = path
     while (len(d) > len(app.dir)) {
