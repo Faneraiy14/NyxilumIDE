@@ -16,6 +16,13 @@ func waitText(s, ms) {
     return contains(screen(), s)
 }
 
+// Чекати, поки екран не закінчиться на s: той самий текст вище (попередня команда) не рахується.
+func waitEnd(s, ms) {
+    var t0 = timeMs()
+    while (timeMs() - t0 < ms && !endsWith(trim(screen()), s)) { ideStep(20) }
+    return endsWith(trim(screen()), s)
+}
+
 // Набрати команду, Enter і чекати, поки вона завершиться.
 func run(cmd, ms) {
     typeText(cmd)
@@ -135,10 +142,11 @@ func bashOnly() {
     while (timeMs() - t0 < 3000 && app.term.running) { ideStep(20) }
     check(!app.term.running, "Ctrl+C зупинив команду")
     // ↑ - історія самого bash
+    waitEnd("$", 3000)
     key("Up", false, false)
-    check(waitText("$ sleep 30", 3000), "↑ - попередня команда (історія bash)")
+    check(waitEnd("$ sleep 30", 3000), "↑ - попередня команда (історія bash)")
     key("c", true, false)
-    ideStep(100)
+    check(waitEnd("$", 3000), "Ctrl+C - чистий рядок")
     // повноекранна програма: альтернативний екран, Escape - їй, не IDE
     typeText("printf '\\033[?1049hПОВНИЙ ЕКРАН'; read x; printf '\\033[?1049l'")
     key("Enter", false, false)
