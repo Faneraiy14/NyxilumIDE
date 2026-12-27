@@ -37,9 +37,11 @@ func main() {
     check(endsWith(trim(text), "}"), "автодужка } у кінці")
     shot("02_typed")
 
-    // запуск і відповідь програмі
+    // запуск і відповідь програмі; відкрита вкладка «Термінал» - вивід однаково має бути видно
+    app.panelTab = "terminal"
     key("F5", false, false)
     step()
+    check(app.panelTab == "console", "«Запустити» відкриває «Консоль», навіть якщо був «Термінал»")
     var t0 = timeMs()
     while (timeMs() - t0 < 5000 && !contains(toString(app.con.lines), "Ім'я?")) { ideStep(50) }
     check(contains(toString(app.con.lines), "Число: 16"), "програма вивела Число: 16")

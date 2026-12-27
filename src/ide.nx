@@ -456,7 +456,7 @@ func runWith(debugMode) {
         var genPath = joinPath(genDir, blocksTitle(ws) + ".nx")
         writeFile(genPath, g[0])
         conRun(app.con, genPath, app.dir, debugMode, [], stageDir())
-        app.focus = "console"
+        _showConsole(debugMode)
         return
     }
     var ed = currentEditor()
@@ -465,7 +465,14 @@ func runWith(debugMode) {
     var breaks = []
     if (debugMode != "") { breaks = edBreakLines(ed) }
     conRun(app.con, ed.path, app.dir, debugMode, breaks, stageDir())
+    _showConsole(debugMode)
+}
+
+// Вивід і питання програми - у «Консолі»: якщо відкрита інша вкладка (термінал після git чи оновлення), здавалось, що
+// «Запустити» нічого не робить. «Змінні» під час покрокового запуску лишаються.
+func _showConsole(debugMode) {
     app.focus = "console"
+    if (debugMode == "" || app.panelTab != "vars") { app.panelTab = "console" }
 }
 
 func stageDir() { return joinPath(joinPath(app.dir, ".nyx"), "сцена") }
@@ -4622,7 +4629,11 @@ func startDemo(steps, panToProgram) {
     // програма уроку - біля лівого верхнього кута робочої області, щоб усе
     // потрібне для показу було видно
     var ws = currentBlocks()
-    if (panToProgram && ws != null) {
+    if (panToProgram && ws == null) {
+        setStatus("Показ - на програмі з блоків: спершу відкрий або створи її")
+        return
+    }
+    if (panToProgram) {
         for s in ws.stacks {
             if (s.spec == "start") {
                 ws.panX = 30 - s.x
@@ -4693,6 +4704,8 @@ func _slotCenter(b, idx) {
 func _demoPlan(step) {
     var ws = currentBlocks()
     var q = []
+    // програму закрили чи стерли потрібний блок - крок пропускається
+    if (ws == null) { return q }
     var kind = step[0]
     if (kind == "cat") {
         var ci = indexOf(CATEGORIES, step[1])
@@ -4705,9 +4718,11 @@ func _demoPlan(step) {
         var anchor = null
         if (step[2] == "end") {
             var last = _demoChainEnd(ws)
+            if (last == null) { return q }
             anchor = [last.sx, last.sy + last.h]
         } else {
             var c = _demoLastC(ws)
+            if (c == null) { return q }
             anchor = [c.sx + ARM_W, c.sy + c.hh]
         }
         if (src == null || anchor == null) { return q }
@@ -5424,6 +5439,8 @@ func ideStep(wait) {
     if (tw >= 0 && (wait < 0 || wait > tw)) { wait = tw }
     if (app.con.running && app.stageOpen && (wait < 0 || wait > 16)) { wait = 16 }
     if (app.demo != null && (wait < 0 || wait > 16)) { wait = 16 }
+    // перевірка оновлень у фоні: сама подією не стане, а без руху миші відповідь не показалась би
+    if (app.updJob != null && (wait < 0 || wait > 100)) { wait = 100 }
     // анімація (наведення, конфеті...) - наступний кадр через ~16 мс
     if (uiAnimating && (wait < 0 || wait > 16)) { wait = 16 }
     var e = surfaceNextEvent(S, wait)
