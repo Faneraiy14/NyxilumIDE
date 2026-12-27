@@ -6,7 +6,7 @@
 // git push з паролем. Наш bashrc (поверх ~/.bashrc) після кожної команди
 // шле позначку OSC 633;D;<код> і теку (OSC 7) - так IDE знає, що команда
 // (git push, оновлення) завершилась і з яким кодом. На Windows те саме -
-// заголовок "nx-ready;<тека>" у PROMPT.
+// заголовок "nx-ready;<тека>|<час>" у PROMPT.
 //
 // Запасний "рядковий" режим (кожна команда - окремий процес sh -c, cd і
 // clear робить сам термінал): коли NYX_IDE_NO_SHELL=1 (випадкові тести -
@@ -166,7 +166,8 @@ func _termStartShell(t) {
     mapSet(opts, "env", env)
     try {
         if (termIsWindows()) {
-            mapSet(env, "PROMPT", "$e]0;nx-ready;$P$e\\$P$G")
+            // $B - "|" (у шляхах не буває), $T - час: заголовок щоразу інший, бо однаковий псевдоконсоль удруге не шле
+            mapSet(env, "PROMPT", "$e]0;nx-ready;$P$B$T$e\\$P$G")
             t.pty = ptyStart("cmd.exe", ["/d"], opts)
         } else if (fileExists("/bin/bash")) {
             t.pty = ptyStart("/bin/bash", ["--rcfile", _termBashrc(), "-i"], opts)

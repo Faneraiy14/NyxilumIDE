@@ -19,7 +19,7 @@ run() {
     if echo "$out" | grep -qE 'ПРОЙДЕНО|ГАРАЗД'; then
         echo "✅ $name ($ok перевірок)"
     else
-        echo "❌ $name"; echo "$out" | tail -8; fail=1
+        echo "❌ $name"; echo "$out" | tail -25; fail=1
     fi
 }
 run scenario_code.nx "$TMP/p1" "$TMP/shots"

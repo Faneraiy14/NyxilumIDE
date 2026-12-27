@@ -252,7 +252,7 @@ func main() {
     writeFile(dir + "/custom.nx", gc[0])
     var rc = procRun(nxPath(), [dir + "/custom.nx"])
     print(rc.stdout + rc.stderr)
-    var oc = split(trim(rc.stdout), "\n")
+    var oc = split(trim(replace(rc.stdout, "\r", "")), "\n")
     check(rc.exitCode == 0 && len(oc) == 4 && oc[0] == "Привіт, Сева" && oc[2] == "Привіт, Вова" && oc[3] == "3", "мої блоки працюють")
 
     print("МОДЕЛЬ БЛОКІВ: УСЕ ГАРАЗД")
