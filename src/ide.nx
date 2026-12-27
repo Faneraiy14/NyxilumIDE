@@ -468,10 +468,11 @@ func runWith(debugMode) {
     _showConsole(debugMode)
 }
 
-// Вивід і питання програми - у «Консолі»: якщо відкрита інша вкладка (термінал після git чи оновлення), здавалось, що
-// «Запустити» нічого не робить. «Змінні» під час покрокового запуску лишаються.
+// Вивід і питання програми - у «Консолі»: якщо панель сховано чи відкрита інша вкладка (термінал після git чи
+// оновлення), здавалось, що «Запустити» нічого не робить. «Змінні» під час покрокового запуску лишаються.
 func _showConsole(debugMode) {
     app.focus = "console"
+    app.panelOpen = true
     if (debugMode == "" || app.panelTab != "vars") { app.panelTab = "console" }
 }
 
@@ -5554,17 +5555,39 @@ func ideShutdown() {
     termClose(app.term)
 }
 
-func main() {
-    var args = scriptArgs()
-    // без теки - та, з якою працювали минулого разу
-    var dir = ""
-    if (len(args) > 0) { dir = args[0] }
-    // відносна тека (nx-ide . у терміналі) - від поточної
-    if (dir != "" && !startsWith(dir, "/") && !(len(dir) > 1 && dir[1] == ":")) {
+// Що відкрити за аргументом команди (nx ide ігри, nx ide . , nx ide гра.nx): [тека, файл або ""]; "" - минула тека.
+func openArg(arg) {
+    var dir = arg
+    if (dir == "") { return ["", ""] }
+    if (termIsWindows()) { dir = replace(dir, "\\", "/") }
+    // відносна - від поточної
+    if (!startsWith(dir, "/") && !(len(dir) > 1 && dir[1] == ":")) {
         dir = replace(joinPath(replace(osCwd(), "\\", "/"), dir), "/./", "/")
         if (endsWith(dir, "/.")) { dir = substring(dir, 0, len(dir) - 2) }
     }
+    if (dirExists(dir) || !fileExists(dir)) { return [dir, ""] }
+    var i = len(dir) - 1
+    while (i > 0 && dir[i] != "/") { i = i - 1 }
+    if (i == 0) { return ["/", dir] }
+    return [substring(dir, 0, i), dir]
+}
+
+func main() {
+    var args = scriptArgs()
+    var what = ["", ""]
+    if (len(args) > 0) { what = openArg(args[0]) }
+    var dir = what[0]
+    if (dir != "" && !dirExists(dir)) {
+        try { makeDir(dir) } catch (e) {
+            print("Nx IDE: не вдалося створити теку «" + dir + "»: " + toString(e))
+            exit(1)
+        }
+    }
     ideInit(dir)
+    if (what[1] != "") {
+        openPath(what[1])
+        draw()
+    }
     var running = true
     while (running) {
         try {

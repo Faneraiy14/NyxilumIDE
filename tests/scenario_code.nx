@@ -39,9 +39,10 @@ func main() {
 
     // запуск і відповідь програмі; відкрита вкладка «Термінал» - вивід однаково має бути видно
     app.panelTab = "terminal"
+    app.panelOpen = false
     key("F5", false, false)
     step()
-    check(app.panelTab == "console", "«Запустити» відкриває «Консоль», навіть якщо був «Термінал»")
+    check(app.panelOpen && app.panelTab == "console", "«Запустити» відкриває «Консоль», навіть якщо панель сховано або був «Термінал»")
     var t0 = timeMs()
     while (timeMs() - t0 < 5000 && !contains(toString(app.con.lines), "Ім'я?")) { ideStep(50) }
     check(contains(toString(app.con.lines), "Число: 16"), "програма вивела Число: 16")
